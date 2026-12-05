@@ -121,4 +121,12 @@ Implementations: `RandomPlayer(seed)`, `HeuristicPlayer` (adjusts angle/power fr
 
 ## Traces
 
-One JSONL file per game under `traces/<run_id>/game_<seed>.jsonl`: line 1 a `{"type": "header", ...}` (seed, players, config, git sha), one `{"type": "turn", ...}` per turn (turn, player, player_name, observation, system_prompt, raw_output, parsed_action, parse_errors, warnings, invalid, shot (without trajectory unless `--keep-trajectories`), reward, state_hash, latency_s, tokens), last line `{"type": "result", winner, turns, hp, terminal_rewards, invalid_counts}`.
+One JSONL file per game under `traces/<run_id>/game_<seed>_<swap>.jsonl` (`swap` = 0, or 1 for the side-swapped replay of the same seed with `--swap-sides`), written by `siege/match.py play_game` and flushed line by line:
+
+- line 1 `{"type": "header", version, run_id, seed, swap, players: [{side, label, spec, name}, ...], sides: {"0": label, "1": label}, engine, config (GameConfig dict), git_sha, git_dirty, timestamp (UTC ISO), keep_trajectories}`. `label` is the stats identity of a player (its spec; mirror matches get `#a`/`#b`).
+- one `{"type": "turn", ...}` per turn: `turn, player, player_name, player_spec, model, observation, system_prompt, raw_output, parsed_action, action_applied, parse_errors, warnings (StepResult.warnings), invalid, shot` (without `trajectory` unless `--keep-trajectories`)`, reward, hp ([hp0, hp1] after the turn), wind_next, done, state_hash, latency_s, tokens, player_error (Decision.meta.error)`.
+- last line `{"type": "result", winner, winner_label, turns, hp, terminal_rewards, invalid_counts, duration_s, error}`. `error` is null for a finished game; otherwise the exception text or `"interrupted"` (the game is excluded from win/draw stats). A missing result line means the process died mid-game.
+
+`traces/<run_id>/summary.json` is always recomputed from the JSONL files (`scripts/summarize.py`). `scripts/replay_trace.py` re-executes the logged actions from the seed and asserts every `state_hash` (and with `--raw`, every reward and invalid flag) matches.
+
+Training exports (`scripts/export_sft.py`, outputs under the gitignored `data/sft/`, `data/rl/`): SFT rows are `{"messages": [system, user=observation, assistant=canonical action JSON incl. reasoning], "meta": {run, seed, swap, turn, player, player_spec, label, reward, won, file}}` with invalid turns always excluded; RL rows are `{prompt, completion (raw output), canonical_completion, reward, terminal_reward, return_to_go, gamma, invalid, meta}` where `return_to_go` discounts over that player's own turns with the terminal reward added at its last turn.

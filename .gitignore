@@ -10,3 +10,5 @@ runs/
 *.gguf
 *.safetensors
 .DS_Store
+data/sft/
+data/rl/
