@@ -78,7 +78,8 @@ class ClaudePlayer:
         messages = self.memory.messages(observation)
 
         meta = {"model": self.model, "latency_s": None, "tokens": None, "error": None,
-                "attempts": 0, "memory_turns": len(self.memory.turns)}
+                "attempts": 0, "memory_turns": len(self.memory.turns),
+                "context": messages[:-1]}
         t0 = time.monotonic()
         response, last_err = None, None
         for attempt in range(self.max_retries + 1):

@@ -107,6 +107,7 @@ def sft_examples(traces, who: str = "winner", min_reward: float | None = None, r
             yield {
                 "messages": [
                     {"role": "system", "content": sp},
+                    *(t.get("context") or []),
                     {"role": "user", "content": t.get("observation") or ""},
                     {"role": "assistant", "content": content},
                 ],
@@ -145,6 +146,7 @@ def rl_records(traces, who: str = "all", min_reward: float | None = None, gamma:
                     action = {**action, "reasoning": t["parsed_action"].get("reasoning")}
                 yield {
                     "prompt": [{"role": "system", "content": sp},
+                               *(t.get("context") or []),
                                {"role": "user", "content": t.get("observation") or ""}],
                     "completion": t.get("raw_output") or "",
                     "canonical_completion": canonical_action(action, reasoning),

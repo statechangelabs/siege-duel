@@ -125,3 +125,27 @@ def test_gitignore_covers_data():
 
     ignore = (Path(__file__).resolve().parent.parent / ".gitignore").read_text().split()
     assert "data/sft/" in ignore and "data/rl/" in ignore and "traces/" in ignore
+
+
+def test_context_is_kept_in_sft_and_rl(tmp_path):
+    """LLM players send earlier turns as chat history; exports must reproduce the exact prompt."""
+    ctx = [{"role": "user", "content": "obs t1"}, {"role": "assistant", "content": '{"unit":"archer"}'}]
+    header = {"type": "header", "run_id": "ctx", "seed": 1, "swap": 0, "players": [{"spec": "a", "label": "a"}, {"spec": "b", "label": "b"}]}
+    turn = {"type": "turn", "turn": 3, "player": 0, "player_name": "a", "player_spec": "a",
+            "observation": "obs t3", "context": ctx, "system_prompt": "SYS",
+            "raw_output": '{"unit":"archer","move":0,"angle_deg":40,"power":60}',
+            "parsed_action": {"unit": "archer", "move": 0, "angle_deg": 40, "power": 60},
+            "action_applied": {"unit": "archer", "move": 0, "angle_deg": 40, "power": 60},
+            "invalid": False, "reward": 0.1, "warnings": [], "parse_errors": []}
+    result = {"type": "result", "winner": 0, "turns": 1, "hp": [100, 0], "terminal_rewards": [1, -1],
+              "invalid_counts": [0, 0]}
+    d = tmp_path / "run"
+    d.mkdir()
+    (d / "game_1_0.jsonl").write_text("\n".join(json.dumps(x) for x in (header, turn, result)) + "\n")
+    traces = list(iter_traces(d))
+    sft = list(export_sft.sft_examples(traces))
+    assert len(sft) == 1
+    assert [m["content"] for m in sft[0]["messages"][:4]] == ["SYS", "obs t1", '{"unit":"archer"}', "obs t3"]
+    assert sft[0]["messages"][-1]["role"] == "assistant"
+    rl = list(export_sft.rl_records(traces))
+    assert [m["content"] for m in rl[0]["prompt"]] == ["SYS", "obs t1", '{"unit":"archer"}', "obs t3"]

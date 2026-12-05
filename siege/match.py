@@ -261,6 +261,8 @@ def play_game(
                 "player_spec": specs[side],
                 "model": meta.get("model"),
                 "observation": obs,
+                # earlier chat turns the player sent before this observation (LLM memory); [] for bots
+                "context": meta.get("context") or [],
                 "system_prompt": engine.system_prompt,
                 "raw_output": raw,
                 "parsed_action": to_jsonable(_get(parse, "action")),
