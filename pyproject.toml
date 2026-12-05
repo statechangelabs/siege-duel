@@ -1,0 +1,22 @@
+[project]
+name = "siege-duel"
+version = "0.1.0"
+description = "Minimal 2D castle-siege artillery duel, built as an RL/distillation harness."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "anthropic>=0.70",
+    "httpx>=0.27",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.uv]
+package = false

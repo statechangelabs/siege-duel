@@ -1,0 +1,124 @@
+# siege-duel: engine contract (v1)
+
+This is the shared contract every module builds against. Change it only by editing this file in the same commit as the code.
+
+Python 3.11+, managed with `uv` (`pyproject.toml` at the repo root, `package = false`, deps: fastapi, uvicorn, anthropic, httpx, python-dotenv; dev: pytest). Code lives in the `siege/` package. Tests in `tests/`, run with `uv run pytest`.
+
+## World
+
+- 2D side view. Width `W = 1000`, ground at `y = 0` (flat), `y` up.
+- Two players, `0` (left, faces +x) and `1` (right, faces -x).
+- **Castle**: a rectangle `CASTLE_W = 60` wide, `CASTLE_H = 80` tall, `x` = its center. HP 100.
+  - Player 0's castle center starts at x=150 and may stay in [60, 400]. Player 1's starts at x=850, range [600, 940].
+- **Wall**: a destructible stone wall in the middle, center x=500, width 30, height from the seed (uniform integer 60..160), HP 60. When its HP reaches 0 it is gone (height 0). Projectiles that hit it stop there and damage it.
+- **Wind**: integer in [-10, 10], positive pushes toward +x. Rerolled from the seeded RNG at the start of every turn (the first turn's wind is rolled at game creation).
+- All randomness comes from one `random.Random(seed)` stored in the engine (its state is part of serialized state, e.g. as `rng_state` via `getstate()` converted to JSON lists, or by re-deriving from `seed` + turn index: `random.Random(f"{seed}:{turn}")`; the second is simpler and preferred).
+
+## Units (original, generic siege units)
+
+| id | damage | blast_radius | speed_mult | wind_factor | cooldown (turns) |
+|---|---|---|---|---|---|
+| `archer` | 10 | 25 | 1.00 | 1.0 | 0 |
+| `ballista` | 18 | 15 | 1.15 | 0.3 | 1 |
+| `trebuchet` | 30 | 40 | 0.85 | 0.6 | 2 |
+
+Cooldown N means after firing it, that player cannot use it for their next N turns. Each player tracks `cooldowns: {unit: turns_left}`.
+
+## Turn
+
+A turn is one structured action by the current player:
+
+```json
+{"unit": "archer", "move": 0, "angle_deg": 45, "power": 70, "reasoning": "optional short text"}
+```
+
+- `move`: integer -3..+3. Positive = **toward the enemy** for both players. Each step is 20 units; the result is clamped to the player's range.
+- `angle_deg`: 0..90, measured from the ground, always aimed toward the enemy.
+- `power`: 0..100.
+- `reasoning`: optional string (≤ 400 chars kept), ignored by the engine, logged.
+
+Order within a turn: apply move, then fire. Then decrement the firing player's cooldowns, check win, switch player, increment `turn`, reroll wind.
+
+### Validation (`siege/actions.py`)
+
+`parse_action(raw: str | dict) -> ParseResult(action: Action | None, errors: list[str], warnings: list[str])`
+
+- Accepts a dict or a string; for strings, extract the first JSON object (tolerate code fences and surrounding prose).
+- Unparseable / not an object / missing `angle_deg` or `power` → `action=None`, errors filled. The engine treats `None` as a **no-op turn** (no move, no shot, turn passes) and logs `invalid=True`.
+- Numeric values out of range are **clamped** with a warning. Non-integer `move` is rounded. Missing `move` → 0, missing `unit` → `archer` (warning). Unknown unit or unit on cooldown → `archer` with a warning (cooldown check happens in the engine, which has the state).
+- Numeric strings ("45") are accepted; NaN/inf → error.
+
+## Physics (deterministic)
+
+- Launch point: top-center of the firing castle (`x`, `CASTLE_H`).
+- `v = power / 100 * VMAX * speed_mult`, `VMAX = 330`. `vx = dir * v * cos(a)`, `vy = v * sin(a)`.
+- Gravity `G = 100` (down). Wind acceleration `ax = wind * WIND_ACCEL * wind_factor`, `WIND_ACCEL = 2.0`.
+- Semi-implicit Euler with fixed `DT = 0.02`, max 2000 steps. Pure Python floats, no numpy, no time-based anything.
+- Collision checked each step, in this order: enemy castle rect, own castle rect (only after the projectile has left it, i.e. after the first 10 steps), wall rect (if HP > 0), ground (`y <= 0`), out of bounds (`x < 0` or `x > W`) → "out", no damage.
+- Damage:
+  - Direct hit on a castle: full `damage` to that castle.
+  - Wall hit: full `damage` to the wall; no castle damage.
+  - Ground impact at `x_i`: each castle whose nearest edge is within `blast_radius` of `x_i` takes `round(damage * (1 - d / blast_radius))` (d = distance to nearest edge). This includes your own castle (self-damage).
+- HP never goes below 0. Damage values are integers.
+
+## Shot result (returned and stored as `last_shot` per player)
+
+```json
+{"player": 0, "unit": "archer", "angle_deg": 45.0, "power": 70.0, "wind": 3,
+ "outcome": "hit_castle | hit_wall | ground | out | self_hit | no_shot",
+ "impact_x": 712.4, "impact_y": 0.0,
+ "miss_distance": -85.3,
+ "damage": {"enemy": 0, "self": 0, "wall": 0},
+ "trajectory": [[x, y], ...]}
+```
+
+- `miss_distance`: signed distance along the firing direction from the impact point to the nearest edge of the enemy castle. Negative = short, positive = long, 0 = hit. `null` for `no_shot`.
+- `trajectory`: points sampled every 5 steps plus the impact point, rounded to 1 decimal (for the UI and for logs).
+
+## Game end
+
+- A castle at 0 HP loses immediately. If both hit 0 on the same shot, the shooter loses (self-destruction).
+- `MAX_TURNS = 40` total turns (20 each). Then the higher HP wins; equal HP = draw.
+- Player 0 moves first.
+
+## Engine API (`siege/engine.py`)
+
+```python
+cfg = GameConfig()                    # constants above, overridable
+state = new_game(seed: int, cfg=None) -> GameState
+state.to_dict() / GameState.from_dict(d)   # JSON round-trip, exact
+result = step(state, action_or_raw) -> StepResult  # mutates and returns; accepts Action, dict, str or None
+# StepResult: player, parse (ParseResult), action_applied (dict|None), invalid (bool),
+#             shot (dict), reward (float, for the acting player), done, winner (0|1|None), state_hash
+replay(seed, actions: list) -> GameState    # deterministic replay
+legal_units(state, player) -> list[str]
+```
+
+`GameState` fields: `seed, turn, current_player, wind, wall {x, w, h, hp}, castles [{x, hp}, {x, hp}], cooldowns [{...}, {...}], last_shot [shot|None, shot|None], done, winner, history (list of compact per-turn records: player, action, invalid, outcome, damage)`.
+
+## Rewards (for RL)
+
+Per turn, for the acting player: `(enemy_damage - self_damage) / 100`, `-0.1` if the action was invalid (unparseable), `-0.02` per clamped/corrected field. At game end the winner gets `+1`, the loser `-1`, a draw `0` (`terminal_reward`, logged separately from the per-turn shaping reward).
+
+## Observation (`siege/observation.py`)
+
+`observe(state, player) -> str`: compact text from that player's point of view: turn N/40, you are LEFT/RIGHT, your HP and x, enemy HP and x, distance between castles, wall height/HP/x, wind (number + "toward enemy" / "toward you"), units with damage/blast/cooldown status, your last shot result in words ("landed 85 short of the enemy castle", "hit the wall for 18"), the enemy's last shot, and the action format. Also:
+
+- `ACTION_SCHEMA`: JSON Schema of the action object (for structured outputs / JSON mode).
+- `SYSTEM_PROMPT`: rules of the game for a model player, ending with "Reply with only one JSON object."
+
+## Players (`siege/players/`)
+
+```python
+class Player(Protocol):
+    name: str
+    def act(self, state: GameState, player: int) -> Decision
+# Decision: raw (str, exact model output or JSON of the bot's action), action (dict|None),
+#           meta (dict: model id, latency_s, tokens, error)
+```
+
+Implementations: `RandomPlayer(seed)`, `HeuristicPlayer` (adjusts angle/power from its last miss_distance; uses physics knowledge), `ClaudePlayer(model="claude-sonnet-5-5")`, `GemmaPlayer(base_url, model)` (OpenAI-compatible llama-server), `HumanPlayer` (the web UI supplies actions; not used by the batch runner). A registry `make_player(spec: str)` with specs like `random`, `heuristic`, `claude`, `claude:claude-haiku-5-5`, `gemma`, `gemma:e2b`.
+
+## Traces
+
+One JSONL file per game under `traces/<run_id>/game_<seed>.jsonl`: line 1 a `{"type": "header", ...}` (seed, players, config, git sha), one `{"type": "turn", ...}` per turn (turn, player, player_name, observation, system_prompt, raw_output, parsed_action, parse_errors, warnings, invalid, shot (without trajectory unless `--keep-trajectories`), reward, state_hash, latency_s, tokens), last line `{"type": "result", winner, turns, hp, terminal_rewards, invalid_counts}`.
