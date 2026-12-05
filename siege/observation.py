@@ -35,6 +35,7 @@ ACTION_SCHEMA: dict[str, Any] = {
         },
         "reasoning": {
             "type": "string",
+            "maxLength": REASONING_MAX,
             "description": f"Optional short reasoning (at most {REASONING_MAX} characters are kept).",
         },
     },

@@ -28,7 +28,7 @@ class GemmaPlayer:
         base_url: str | None = None,
         model: str = "e4b",
         temperature: float = BATCH_TEMPERATURE,
-        max_tokens: int = 1024,
+        max_tokens: int = 400,
         timeout: float = 120.0,
         max_retries: int = 3,
         memory_turns: int = MEMORY_TURNS,
