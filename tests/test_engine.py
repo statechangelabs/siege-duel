@@ -538,7 +538,7 @@ def test_history_records():
     s = replay(10, [{"unit": "archer", "move": 1, "angle_deg": 45, "power": 60}, None])
     h0, h1 = s.history
     assert h0["player"] == 0 and h0["turn"] == 0 and h0["action"]["move"] == 1 and not h0["invalid"]
-    assert set(h0) == {"turn", "player", "action", "invalid", "outcome", "damage"}
+    assert set(h0) == {"turn", "player", "action", "invalid", "outcome", "damage", "shot"}
     assert h1["player"] == 1 and h1["invalid"] and h1["outcome"] == "no_shot"
 
 

@@ -80,7 +80,8 @@ class GemmaPlayer:
         messages = self.memory.messages(observation)
 
         meta = {"model": self.name, "latency_s": None, "tokens": None, "error": None,
-                "attempts": 0, "memory_turns": len(self.memory.turns)}
+                "attempts": 0, "memory_turns": len(self.memory.turns),
+                "context": messages[:-1]}
         t0 = time.monotonic()
         data, last_err, attempt = None, None, 0
         while attempt <= self.max_retries:

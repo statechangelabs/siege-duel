@@ -7,7 +7,7 @@ import os
 import re
 from dataclasses import dataclass, field
 
-MEMORY_TURNS = 6
+MEMORY_TURNS = 0  # observations list your recent shots; multi-turn history pushed Gemma into long thinking
 
 # JSON-schema keywords the Anthropic structured-output compiler rejects.
 _UNSUPPORTED = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",

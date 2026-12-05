@@ -98,6 +98,31 @@ def _describe_shot(shot: dict[str, Any] | None, mine: bool) -> str:
     return head + body
 
 
+RECENT_SHOTS = 4
+
+
+def _recent_shots(state: GameState, player: int) -> list[str]:
+    """Your last few shots (oldest first) so a single prompt is enough to correct aim."""
+    mine = [h for h in state.history if h["player"] == player and "shot" in h][-RECENT_SHOTS:]
+    last = state.last_shot[player]
+    if last is not None and (not mine or mine[-1]["shot"] != {k: v for k, v in last.items() if k != "trajectory"}):
+        # last_shot set without a matching history entry (e.g. a hand-built state): show it too
+        mine = (mine + [{"turn": state.turn - 1, "player": player, "invalid": last.get("outcome") == "no_shot",
+                         "action": {"move": 0}, "shot": last}])[-RECENT_SHOTS:]
+    if not mine:
+        return ["Your recent shots: none yet."]
+    out = ["Your recent shots (oldest first):"]
+    for h in mine:
+        shot = h.get("shot")
+        if shot is None or h.get("invalid"):
+            out.append(f"- turn {h['turn'] + 1}: invalid action, no shot fired")
+            continue
+        move = (h.get("action") or {}).get("move", 0)
+        where = f"from x={_fmt(shot['launch_x'])}" if "launch_x" in shot else ""
+        out.append(f"- turn {h['turn'] + 1} (move {move:+d} {where}): {_describe_shot(shot, True)}")
+    return out
+
+
 def observe(state: GameState, player: int) -> str:
     """Compact text view of the game from `player`'s point of view."""
     cfg = state.config
@@ -132,7 +157,7 @@ def observe(state: GameState, player: int) -> str:
         f"Wind: {state.wind:+d} ({wind_txt}).",
         "Units:",
         *unit_lines,
-        f"Your last shot: {_describe_shot(state.last_shot[player], True)}.",
+        *_recent_shots(state, player),
         f"Enemy last shot: {_describe_shot(state.last_shot[1 - player], False)}.",
         'Reply with JSON: {"unit": str, "move": -3..3, "angle_deg": 0..90, "power": 0..100, "reasoning": str}',
     ]

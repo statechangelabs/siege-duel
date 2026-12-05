@@ -444,6 +444,8 @@ def step(state: GameState, action_or_raw: Any) -> StepResult:
             "invalid": invalid,
             "outcome": shot["outcome"],
             "damage": dict(shot["damage"]),
+            # shot summary without the trajectory, so observations can show recent shots
+            "shot": {k: copy.deepcopy(v) for k, v in shot.items() if k != "trajectory"},
         }
     )
 
