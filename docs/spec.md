@@ -96,6 +96,21 @@ legal_units(state, player) -> list[str]
 
 `GameState` fields: `seed, turn, current_player, wind, wall {x, w, h, hp}, castles [{x, hp}, {x, hp}], cooldowns [{...}, {...}], last_shot [shot|None, shot|None], done, winner, history (list of compact per-turn records: player, action, invalid, outcome, damage)`.
 
+Also exported: `simulate_shot(state, player, unit, angle_deg, power, wind=None) -> shot dict` (pure, never mutates; used by the heuristic bot and the UI preview), `state_hash(state)`, `terminal_rewards(state) -> [r0, r1] | None`, `GameConfig`, `GameState.to_json()/from_json()`, `StepResult.to_dict()`, `ParseResult.to_dict()`. Everything is re-exported from `siege`.
+
+### Engine implementation notes (v1, normative)
+
+- `GameState.to_dict()` also carries `config` (the `GameConfig` as a dict) so a state with overridden constants round-trips exactly. `state_hash` = sha256 of `json.dumps(to_dict() without history, sort_keys=True, separators=(",", ":"))`.
+- `turn` counts completed turns from 0; the observation shows `turn + 1`. The game ends when `turn` reaches `MAX_TURNS`.
+- Randomness: wall height from `random.Random(f"{seed}:wall").randint(60, 160)`; wind for turn t from `random.Random(f"{seed}:{t}").randint(-10, 10)`. No RNG state is stored.
+- `StepResult` additionally has `warnings` (parse warnings + engine warnings such as the cooldown fallback) and `terminal_rewards` (`[r0, r1]` when done, else `None`). Each entry in `warnings` costs `-0.02`. Rewards are rounded to 6 decimals.
+- Parsing: missing `move` → 0 silently; non-integer `move` is rounded with a warning; unknown keys are ignored; `reasoning` is truncated to 400 chars silently; unit names are case-insensitive.
+- Cooldown: after a turn, the acting player's timers tick down by 1 (also on invalid turns), then the fired unit's timer is set to its cooldown N, so it is unusable for exactly that player's next N turns.
+- Outcome `self_hit` = direct hit on your own castle. A ground blast that splashes your own castle keeps outcome `ground` with `damage.self > 0`.
+- Ground impact point is linearly interpolated to `y = 0` between the last two steps. Castle/wall/out impact points are the step position.
+- `damage` values are the HP actually removed (capped by remaining castle/wall HP). Shots that reach `max_steps` count as `out`.
+- Shot dicts also carry `launch_x` (castle x after the move). For `no_shot`, `unit/angle_deg/power/impact_*/miss_distance` are `null` and `trajectory` is `[]`; it is still stored in `last_shot`.
+
 ## Rewards (for RL)
 
 Per turn, for the acting player: `(enemy_damage - self_damage) / 100`, `-0.1` if the action was invalid (unparseable), `-0.02` per clamped/corrected field. At game end the winner gets `+1`, the loser `-1`, a draw `0` (`terminal_reward`, logged separately from the per-turn shaping reward).
