@@ -132,7 +132,7 @@ class Player(Protocol):
 #           meta (dict: model id, latency_s, tokens, error)
 ```
 
-Implementations: `RandomPlayer(seed)`, `HeuristicPlayer` (adjusts angle/power from its last miss_distance; uses physics knowledge), `ClaudePlayer(model="claude-sonnet-5-5")`, `GemmaPlayer(base_url, model)` (OpenAI-compatible llama-server), `HumanPlayer` (the web UI supplies actions; not used by the batch runner). A registry `make_player(spec: str)` with specs like `random`, `heuristic`, `claude`, `claude:claude-haiku-5-5`, `gemma`, `gemma:e2b`.
+Implementations: `RandomPlayer(seed)`, `HeuristicPlayer(noise=0.0, seed=0)` (searches a grid of angle/power per unit with `engine.simulate_shot(state, player, unit, angle_deg, power)` under the current wind and picks a direct hit with the strongest unit off cooldown; `noise` = Gaussian std dev in degrees/power added to its aim), `ClaudePlayer(model="claude-sonnet-5-5")` (Anthropic SDK, JSON-schema structured output via `output_config.format`), `GemmaPlayer(base_url, model)` (OpenAI-compatible llama-server, `response_format` json_schema with json_object / plain-text fallbacks; `base_url` defaults to `GEMMA_BASE_URL` or `http://127.0.0.1:8081/v1`), `HumanPlayer` (the web UI supplies actions via `HumanPlayer.decide(action)`; `act()` raises). Model players keep the last 6 (observation, reply) pairs of the current game as conversation history. A registry `make_player(spec: str, **kwargs)` with specs `random`, `random:SEED`, `heuristic`, `heuristic:noisy`, `claude`, `claude:<model-id>`, `gemma`, `gemma:e2b`, `gemma:e4b`, `human`; kwargs go to the constructor (e.g. `make_player("gemma", temperature=0.2)`). `scripts/start_gemma.sh [e4b|e2b]` starts llama-server on port 8081.
 
 ## Traces
 
