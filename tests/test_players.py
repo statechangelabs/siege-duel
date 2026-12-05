@@ -335,7 +335,7 @@ def test_gemma_retries_transport_errors_and_shares_memory(fake_prompts, monkeypa
 
     monkeypatch.setattr(gemma_mod.time, "sleep", lambda s: None)
     http = FakeHttp([httpx.ConnectError("down"), gemma_ok(json.dumps(ACTION)), gemma_ok("{bad")])
-    p = gemma_mod.GemmaPlayer(http=http)
+    p = gemma_mod.GemmaPlayer(http=http, memory_turns=6)
     assert p.act(fake_state(turn=0), 0).meta["attempts"] == 2
     d = p.act(fake_state(turn=2), 0)
     assert d.action is None and "no JSON" in d.meta["error"]

@@ -12,7 +12,7 @@ def test_observation_basic_fields():
     assert f"height {s.wall['h']}" in o and "HP 60" in o
     assert "+4 (toward enemy)" in o
     assert "archer" in o and "ballista" in o and "trebuchet" in o
-    assert "Your last shot: none yet" in o
+    assert "Your recent shots: none yet" in o
     o1 = observe(s, 1)
     assert "RIGHT" in o1 and "+4 (toward you)" in o1
 
@@ -39,7 +39,7 @@ def test_observation_cooldown_and_last_shots():
     assert "trebuchet: dmg 30, blast 40, cooldown 2; NOT READY (2 more turn(s))" in o0
     assert "Enemy last shot: invalid action, no shot fired" in o0
     o1 = observe(s, 1)
-    assert "Your last shot: invalid action, no shot fired" in o1
+    assert "invalid action, no shot fired" in o1.split("Your recent shots")[1]
     assert "Enemy last shot: trebuchet 45deg power 80" in o1
 
 
@@ -97,3 +97,18 @@ def test_example_action_in_prompt_parses():
     r = parse_action(line)
     # unit placeholder "archer|ballista|trebuchet" is not a real unit -> falls back with a warning
     assert r.ok and r.action.angle_deg == 45.0 and r.action.power == 70.0
+
+
+def test_recent_shots_listed_oldest_first_and_capped():
+    s = new_game(3)
+    for _ in range(6):
+        step(s, {"unit": "archer", "move": 1, "angle_deg": 50, "power": 60})
+        step(s, "not json")
+    o = observe(s, 0)
+    block = o.split("Your recent shots (oldest first):")[1].split("Enemy last shot")[0]
+    lines = [l for l in block.strip().splitlines() if l.startswith("- turn")]
+    assert len(lines) == 4
+    assert lines[0].startswith("- turn 5 ") and lines[-1].startswith("- turn 11 ")
+    assert "archer 50deg power 60" in lines[-1]
+    o1 = observe(s, 1)
+    assert o1.count("invalid action, no shot fired") >= 4
