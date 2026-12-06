@@ -145,3 +145,15 @@ One JSONL file per game under `traces/<run_id>/game_<seed>_<swap>.jsonl` (`swap`
 `traces/<run_id>/summary.json` is always recomputed from the JSONL files (`scripts/summarize.py`). `scripts/replay_trace.py` re-executes the logged actions from the seed and asserts every `state_hash` (and with `--raw`, every reward and invalid flag) matches.
 
 Training exports (`scripts/export_sft.py`, outputs under the gitignored `data/sft/`, `data/rl/`): SFT rows are `{"messages": [system, user=observation, assistant=canonical action JSON incl. reasoning], "meta": {run, seed, swap, turn, player, player_spec, label, reward, won, file}}` with invalid turns always excluded; RL rows are `{prompt, completion (raw output), canonical_completion, reward, terminal_reward, return_to_go, gamma, invalid, meta}` where `return_to_go` discounts over that player's own turns with the terminal reward added at its last turn.
+
+## Web UI (`siege/server.py`, `static/`)
+
+`uv run python -m siege.server` (or `scripts/play.sh`, which also starts/reuses llama-server on :8081) serves the browser client on `http://127.0.0.1:8000` (`HOST`/`PORT` env). Games are kept in memory. JSON API:
+
+- `POST /api/games {seed?, opponent: player spec, human_side: 0|1}` → game view (`game_id, human_side, opponent, opponent_label, state, observation, units [{id, damage, blast_radius, cooldown, turns_left, ready, ...}], your_turn, done, winner, turn, max_turns, log`). The opponent is built with `make_player(spec)`; Gemma uses `temperature=PLAY_TEMPERATURE` (0.2).
+- `POST /api/games/{id}/action {unit, move, angle_deg, power}` (409 unless it is the human's turn) → `{result: StepResult.to_dict() (shot with full trajectory), log_line, ...view}`.
+- `POST /api/games/{id}/ai_turn` (409 unless it is the AI's turn) runs `Player.act` in a worker thread → same plus `ai {raw, action, reasoning, meta, latency_s, invalid, parse_errors, warnings}`. If the player raises, or returns no output with `meta.error` (model server down), it answers 502 and the AI's turn is **not** consumed, so the client can retry. Unparseable output is stepped as usual (no-op turn, `invalid=true`).
+- `POST /api/games/{id}/preview` (or `POST /api/preview` with `game_id`) `{unit, move, angle_deg, power}` → `{launch_x, points}`: `simulate_shot` with the current wind after the move, truncated **server-side** to the first 35% of the trajectory points (an aiming guide, not a solution).
+- `GET /api/games/{id}` → game view.
+
+Every browser game is traced in the batch-runner format under `traces/web/game_<game_id>.jsonl` (`SIEGE_TRACES_DIR` overrides): header with `run_id: "web"`, `game_id`, `human_side`, `source: "web"`; the human's `player_name`/`player_spec` is `"human"`; turns written as they are played; result line at game end. `scripts/replay_trace.py` and `scripts/summarize.py` work on them.
