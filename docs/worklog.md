@@ -9,7 +9,7 @@ Which task ran on which model, and what happened. Lead session: claude-sonnet-5-
 | 2026-12-05 | (c) Players: random, heuristic, Claude, Gemma | claude / claude-opus-5-5 | ctx_d3d2dfeb2215 | done (4c42e21), no safeguard blocks |
 | 2026-12-05 | (e) Match runner, traces, SFT/RL export | claude / claude-opus-5-5 | ctx_8fad22ce00cd | done (3c3b59f), no safeguard blocks |
 | 2026-12-05 | (a) Research → `docs/research.md` | claude / claude-opus-5-5 | ctx_5a52e072c4e3 | done (558d3aa). Note: child worktrees branch from main, not this branch, so workers had to rebase onto the skeleton themselves |
-| 2026-12-05 | (d) Browser UI + server | claude / claude-opus-5-5 | ctx_d71f82eb9e3c | running |
+| 2026-12-05 | (d) Browser UI + server | claude / claude-opus-5-5 | ctx_d71f82eb9e3c | Orca crashed mid-turn (not a model block); work committed (7fb846c), resumed the same worker by message |
 
 ## Integration notes (lead)
 
