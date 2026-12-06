@@ -7,6 +7,7 @@ const OPPONENTS = [
   { spec: "gemma", name: "Gemma E4B", desc: "local llama-server on :8081" },
   { spec: "gemma:e2b", name: "Gemma E2B", desc: "needs scripts/play.sh e2b" },
   { spec: "claude", name: "Claude Sonnet", desc: "Anthropic API (needs key)" },
+  { spec: "heuristic:easy", name: "Easy bot", desc: "very shaky aim, good for learning" },
   { spec: "heuristic:noisy", name: "Heuristic", desc: "physics bot, shaky aim" },
   { spec: "heuristic", name: "Heuristic (sharp)", desc: "physics bot, exact aim" },
   { spec: "random", name: "Random", desc: "fires blindly" },

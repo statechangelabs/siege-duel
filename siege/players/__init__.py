@@ -43,7 +43,10 @@ def make_player(spec: str, **kwargs) -> Player:
         if arg == "noisy":
             kwargs.setdefault("noise", NOISY_STD)
             return HeuristicPlayer(name="heuristic:noisy", **kwargs)
-        raise ValueError(f"unknown heuristic variant {arg!r} (use heuristic or heuristic:noisy)")
+        if arg == "easy":  # for new human players: aims roughly, misses a lot
+            kwargs.setdefault("noise", 4 * NOISY_STD)
+            return HeuristicPlayer(name="heuristic:easy", **kwargs)
+        raise ValueError(f"unknown heuristic variant {arg!r} (use heuristic, heuristic:noisy or heuristic:easy)")
     if kind == "claude":
         from .claude import DEFAULT_MODEL, ClaudePlayer
 

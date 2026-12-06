@@ -60,7 +60,9 @@ scripts/play.sh                   # starts Gemma if it isn't running, then the w
 uv run python -m siege.server     # http://127.0.0.1:8000
 ```
 
-Pick an opponent (Gemma E4B, Gemma E2B, Claude Sonnet, Heuristic, Random) and your side, then play. Controls: unit cards or keys `1` `2` `3`; move buttons; angle and power sliders (←/→ angle, ↑/↓ power); `space` fires. A short aiming guide shows the first part of the arc. The AI's reasoning for each shot is shown under the log.
+Pick an opponent (Gemma E4B, Gemma E2B, Claude Sonnet, Easy bot, Heuristic, Random) and your side, then play. Controls: unit cards or keys `1` `2` `3`; move buttons; angle and power sliders (←/→ angle, ↑/↓ power); `space` fires. A short aiming guide shows the first part of the arc. The AI's reasoning for each shot is shown under the log.
+
+![game](docs/screenshots/vs_gemma_e4b.png)
 
 Every browser game is saved as a trace in `traces/web/`.
 
@@ -71,7 +73,7 @@ uv run python scripts/run_matches.py --p0 gemma --p1 claude --games 20 --seed 10
     --swap-sides --run-id gemma_vs_sonnet --concurrency 2
 ```
 
-Player specs: `random`, `random:SEED`, `heuristic`, `heuristic:noisy`, `claude` (= `claude-sonnet-5-5`), `claude:<model-id>`, `gemma`, `gemma:e2b`, `gemma:e4b`. `--swap-sides` plays each seed from both sides (player 0 moves first). The runner prints, per player: win rate, draws, average turns, invalid-action rate, clamp/warning rate, damage per shot, direct-hit rate, latency and tokens.
+Player specs: `random`, `random:SEED`, `heuristic`, `heuristic:noisy`, `heuristic:easy`, `claude` (= `claude-sonnet-5-5`), `claude:<model-id>`, `gemma`, `gemma:e2b`, `gemma:e4b`. `--swap-sides` plays each seed from both sides (player 0 moves first). The runner prints, per player: win rate, draws, average turns, invalid-action rate, clamp/warning rate, damage per shot, direct-hit rate, latency and tokens.
 
 ```bash
 uv run python scripts/summarize.py traces/gemma_vs_sonnet          # recompute stats from the JSONL files
