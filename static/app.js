@@ -5,7 +5,7 @@
 
 const OPPONENTS = [
   { spec: "gemma", name: "Gemma E4B", desc: "local llama-server on :8081" },
-  { spec: "gemma:e2b", name: "Gemma E2B", desc: "smaller local Gemma" },
+  { spec: "gemma:e2b", name: "Gemma E2B", desc: "needs scripts/play.sh e2b" },
   { spec: "claude", name: "Claude Sonnet", desc: "Anthropic API (needs key)" },
   { spec: "heuristic:noisy", name: "Heuristic", desc: "physics bot, shaky aim" },
   { spec: "heuristic", name: "Heuristic (sharp)", desc: "physics bot, exact aim" },
@@ -203,6 +203,7 @@ function renderHud() {
   const st = $("status");
   st.classList.remove("you", "them");
   if (view.done) st.textContent = "Game over";
+  else if (busy && view.your_turn) { st.textContent = "Firing..."; st.classList.add("you"); }
   else if (busy && !view.your_turn) { st.textContent = `${view.opponent_label}'s turn`; st.classList.add("them"); }
   else if (view.your_turn) { st.textContent = "Your turn"; st.classList.add("you"); }
   else { st.textContent = `${view.opponent_label}'s turn`; st.classList.add("them"); }
@@ -323,6 +324,7 @@ async function fire() {
   if (!canAct()) return;
   busy = true;
   guide = null;
+  renderHud();
   renderControls();
   hideError();
   const action = { unit: sel.unit, move: sel.move, angle_deg: sel.angle, power: sel.power };
@@ -429,6 +431,7 @@ function showAi(v) {
     if (inp != null || out != null) bits.push(`tokens <b>${inp ?? "?"}</b> in / <b>${out ?? "?"}</b> out`);
   }
   if (meta.model) bits.push(`model <b>${escapeHtml(String(meta.model))}</b>`);
+  if (meta.served_by && meta.served_by !== meta.model) bits.push(`served by <b>${escapeHtml(String(meta.served_by))}</b>`);
   let html = bits.join(" &middot; ");
   if (ai.parse_errors && ai.parse_errors.length) html += `<div style="color:var(--bad)">parse errors: ${escapeHtml(ai.parse_errors.join("; "))}</div>`;
   if (ai.warnings && ai.warnings.length) html += `<div>corrections: ${escapeHtml(ai.warnings.join("; "))}</div>`;
@@ -443,14 +446,21 @@ function escapeHtml(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<"
 // ------------------------------------------------------------------ animation
 
 function tween(ms, fn) {
+  // rAF drives the motion; a timer guarantees completion even when frames stall
+  // (background tab, throttled renderer), so the game flow never hangs on an animation.
   return new Promise((resolve) => {
     const t0 = performance.now();
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; fn(1); resolve(); };
     const step = (now) => {
-      const t = Math.min(1, (now - t0) / ms);
+      if (finished) return;
+      const t = Math.max(0, Math.min(1, (now - t0) / ms));
+      if (t >= 1) { finish(); return; }
       fn(t);
-      if (t < 1) requestAnimationFrame(step); else resolve();
+      requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
+    setTimeout(finish, ms + 150);
   });
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -478,12 +488,20 @@ function flyProjectile(shot) {
   // each trajectory point is 5 physics steps = 0.1 s of game time; play ~3x faster
   const dur = Math.max(500, Math.min(2400, pts.length * 34));
   return new Promise((resolve) => {
-    projectile = { shot, pts, t0: performance.now(), dur, done: resolve };
+    const p = { shot, pts, t0: performance.now(), dur, finished: false };
+    p.done = () => {
+      if (p.finished) return;
+      p.finished = true;
+      if (projectile === p) projectile = null;
+      resolve();
+    };
+    projectile = p;
+    setTimeout(p.done, dur + 200); // fallback if animation frames stall
   });
 }
 
 function projectilePos(p, now) {
-  const f = Math.min(1, (now - p.t0) / p.dur) * (p.pts.length - 1);
+  const f = Math.max(0, Math.min(1, (now - p.t0) / p.dur)) * (p.pts.length - 1);
   const i = Math.min(p.pts.length - 2, Math.floor(f));
   if (p.pts.length < 2) return { x: p.pts[0][0], y: p.pts[0][1], i: 0, ang: 0, end: true };
   const a = p.pts[i], b = p.pts[i + 1];
@@ -596,8 +614,8 @@ function drawClouds(dt) {
     ctx.arc(sx(c.x), cy, r, 0, Math.PI * 2);
     ctx.arc(sx(c.x) + r * 1.1, cy - r * 0.45, r * 1.15, 0, Math.PI * 2);
     ctx.arc(sx(c.x) + r * 2.2, cy, r * 0.95, 0, Math.PI * 2);
+    ctx.arc(sx(c.x) + r * 1.1, cy + r * 0.25, r * 0.9, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillRect(sx(c.x), cy - r * 0.2, r * 2.2, r * 1.1 - r * 0.1);
   }
 }
 
@@ -878,11 +896,7 @@ function drawProjectile(now) {
   } else {
     drawMissile(p.shot.unit, sx(pos.x), sy(pos.y), -pos.ang);
   }
-  if (pos.end) {
-    const done = p.done;
-    projectile = null;
-    done();
-  }
+  if (pos.end) p.done();
 }
 
 function drawMissile(unit, x, y, ang) {
@@ -994,6 +1008,11 @@ function drawDrag() {
 
 let lastFrame = performance.now();
 function frame(now) {
+  requestAnimationFrame(frame);
+  try { draw(now); } catch (e) { console.error(e && e.stack ? e.stack : e); }
+}
+
+function draw(now) {
   const dt = Math.min(0.05, (now - lastFrame) / 1000);
   lastFrame = now;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1024,7 +1043,6 @@ function frame(now) {
   } else {
     drawGround();
   }
-  requestAnimationFrame(frame);
 }
 
 // ------------------------------------------------------------------ input
