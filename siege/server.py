@@ -1,6 +1,6 @@
 """Browser UI server: a human plays siege-duel against any AI player.
 
-Run with `uv run python -m siege.server` and open http://127.0.0.1:8000
+Run with `uv run python -m siege.server` and open http://127.0.0.1:8010
 (override with the HOST / PORT environment variables).
 
 Games live in memory. Every game is also logged as a JSONL trace under
@@ -443,7 +443,7 @@ def main() -> None:
     import uvicorn
 
     host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "8000"))
+    port = int(os.environ.get("PORT", "8010"))
     print(f"siege-duel UI on http://{host}:{port}")
     uvicorn.run(app, host=host, port=port, log_level="info")
 

@@ -57,7 +57,7 @@ By default it looks for `gemma-4-E4B_q4_0-it.gguf` / `gemma-4-E2B_q4_0-it.gguf` 
 ```bash
 scripts/play.sh                   # starts Gemma if it isn't running, then the web server
 # or, by hand:
-uv run python -m siege.server     # http://127.0.0.1:8000
+uv run python -m siege.server     # http://127.0.0.1:8010
 ```
 
 Pick an opponent (Gemma E4B, Gemma E2B, Claude Sonnet, Easy bot, Heuristic, Random) and your side, then play. Controls: unit cards or keys `1` `2` `3`; move buttons; angle and power sliders (←/→ angle, ↑/↓ power); `space` fires. A short aiming guide shows the first part of the arc. The AI's reasoning for each shot is shown under the log.

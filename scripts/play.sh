@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Play siege-duel in the browser against an AI.
 #
-#   scripts/play.sh            # Gemma E4B on :8081 (started if needed) + web UI on :8000
+#   scripts/play.sh            # Gemma E4B on :8081 (started if needed) + web UI on :8010
 #   scripts/play.sh e2b        # start Gemma E2B instead (only if nothing is on :8081 yet)
 #   NO_GEMMA=1 scripts/play.sh # web UI only (bots / Claude)
 #
-# Env: HOST (127.0.0.1), PORT (8000), GEMMA_PORT (8081). If llama-server is
+# Env: HOST (127.0.0.1), PORT (8010), GEMMA_PORT (8081). If llama-server is
 # already listening on GEMMA_PORT it is reused; a server started here is
 # stopped again when the web server exits.
 set -euo pipefail
@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 variant="${1:-e4b}"
 gport="${GEMMA_PORT:-8081}"
 host="${HOST:-127.0.0.1}"
-port="${PORT:-8000}"
+port="${PORT:-8010}"
 gemma_pid=""
 
 cleanup() {
